@@ -1,0 +1,37 @@
+name: Regression tests
+on:
+  push:
+    branches: [test-decode-spanner-intervals]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Reproduce on upstream
+        run: |
+          git restore --source=92e8dbbcef789cbf21d67013fb4843a4b584947a -- rows.go
+          if go test -run '^TestRows_Next_Interval$' . > /tmp/before.log 2>&1; then echo "Already passes on upstream"; exit 1; fi
+          tail -55 /tmp/before.log
+          grep -F -- 'unsupported type INTERVAL' /tmp/before.log
+          git restore --source=HEAD -- rows.go
+      - name: Test the change
+        run: |
+          go test -run '^TestRows_Next_Interval$' .
+      - name: Verify project
+        run: |
+          git diff --check 92e8dbbcef789cbf21d67013fb4843a4b584947a HEAD -- rows.go rows_test.go
+          gofmt -d rows.go rows_test.go
+          test -z "$(gofmt -l rows.go rows_test.go)"
+          go test -race -run '^TestRows_' -count=25 .
+          go test ./...
+          go vet ./...
