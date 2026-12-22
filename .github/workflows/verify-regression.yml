@@ -1,0 +1,32 @@
+name: Verify normalize-single-ddl-terminator
+on:
+  push:
+    branches: [test-normalize-single-ddl-terminator]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 12
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Verify unexpected separator on upstream
+        run: |
+          git restore --source=92e8dbbcef789cbf21d67013fb4843a4b584947a -- conn.go parser/statement_parser.go
+          if go test -run '^TestSingleDdlTerminator$' . > /tmp/before 2>&1; then exit 1; fi
+          tail -35 /tmp/before
+          grep -F 'unexpected DDL request' /tmp/before
+          git restore --source=HEAD -- conn.go parser/statement_parser.go
+      - name: Regression, formatting and full suite
+        run: |
+          go test -race -count=10 -run '^Test(SingleDdlTerminator|MultipleDdlStatements|Split)' . ./parser
+          test -z "$(gofmt -l conn.go parser/statement_parser.go query_multiple_test.go)"
+          go test ./...
+          go vet ./...
