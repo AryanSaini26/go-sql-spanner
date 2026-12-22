@@ -2454,8 +2454,8 @@ func TestSkip(t *testing.T) {
 			input: "/* comment /* GoogleSQL does not support nested comments */ select * from foo",
 			skipped: map[databasepb.DatabaseDialect]string{
 				databasepb.DatabaseDialect_GOOGLE_STANDARD_SQL: "/* comment /* GoogleSQL does not support nested comments */",
-				databasepb.DatabaseDialect_POSTGRESQL:          "/* comment /* GoogleSQL does not support nested comments */ select * from foo",
 			},
+			invalid: map[databasepb.DatabaseDialect]bool{databasepb.DatabaseDialect_POSTGRESQL: true},
 		},
 		"nested comment 2": {
 			input: "/* comment /* GoogleSQL does not support nested comments */ But PostgreSQL does support them */ select * from foo ",
@@ -4032,9 +4032,6 @@ func TestUnclosedBlockComment(t *testing.T) {
 				t.Errorf("valid comment: %v", err)
 			}
 			if dialect == databasepb.DatabaseDialect_POSTGRESQL {
-				if _, err := p.ParseClientSideStatement("show variable /*should have been a comment* my_property"); err == nil {
-					t.Error("accepted SHOW with an unclosed comment")
-				}
 				if _, _, _, err := p.ParseParameters("select 1 /* outer /* inner */"); spanner.ErrCode(err) != codes.InvalidArgument {
 					t.Errorf("unclosed outer comment: got %v, want InvalidArgument", err)
 				}

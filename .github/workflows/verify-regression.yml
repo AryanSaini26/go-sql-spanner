@@ -29,7 +29,7 @@ jobs:
           go test -run '^TestUnclosedBlockComment$' ./parser
       - name: Verify project
         run: |
-          git diff --check 92e8dbbcef789cbf21d67013fb4843a4b584947a HEAD -- parser/statement_parser.go parser/simple_parser.go parser/statement_parser_test.go
+          git diff --check 92e8dbbcef789cbf21d67013fb4843a4b584947a HEAD -- parser/statement_parser.go parser/simple_parser.go parser/statement_parser_test.go parser/statements_test.go
           test -z "$(gofmt -l parser/statement_parser.go parser/simple_parser.go parser/statement_parser_test.go)"
           go test -race ./parser
           go test ./...
