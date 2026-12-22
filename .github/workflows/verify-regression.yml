@@ -1,0 +1,36 @@
+name: Regression tests
+on:
+  push:
+    branches: [test-reject-unterminated-sql-comments]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
+      - name: Reproduce on upstream
+        run: |
+          git restore --source=92e8dbbcef789cbf21d67013fb4843a4b584947a -- parser/statement_parser.go parser/simple_parser.go
+          if go test -run '^TestUnclosedBlockComment$' ./parser > /tmp/before.log 2>&1; then echo "Already passes on upstream"; exit 1; fi
+          tail -55 /tmp/before.log
+          grep -F -- '--- FAIL: TestUnclosedBlockComment' /tmp/before.log
+          git restore --source=HEAD -- parser/statement_parser.go parser/simple_parser.go
+      - name: Test the change
+        run: |
+          go test -run '^TestUnclosedBlockComment$' ./parser
+      - name: Verify project
+        run: |
+          git diff --check 92e8dbbcef789cbf21d67013fb4843a4b584947a HEAD -- parser/statement_parser.go parser/simple_parser.go parser/statement_parser_test.go
+          test -z "$(gofmt -l parser/statement_parser.go parser/simple_parser.go parser/statement_parser_test.go)"
+          go test -race ./parser
+          go test ./...
+          go vet ./...
